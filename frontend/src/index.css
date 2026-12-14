@@ -1,0 +1,74 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  :root {
+    --bg-canvas: #0d0f12;
+    --bg-panel: #13161c;
+    --bg-inset: #181c24;
+    --bg-active: #212632;
+    --border-pri: #2b3140;
+    --border-sub: #1a1e27;
+    --accent: #d97706;
+    --risk-normal: #10b981;
+    --risk-warning: #f59e0b;
+    --risk-critical: #ef4444;
+  }
+
+  body {
+    background-color: var(--bg-canvas);
+    color: #f1f3f7;
+    font-family: 'Space Grotesk', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    overflow-x: hidden;
+  }
+}
+
+/* Tabular numerals for steady counters */
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Inter-zone animated flow arrows */
+@keyframes flow-dash {
+  to {
+    stroke-dashoffset: -24;
+  }
+}
+
+.flow-anim {
+  stroke-dasharray: 6 4;
+  animation: flow-dash 1.2s linear infinite;
+}
+
+/* Subtle breathing pulse for Critical states only */
+@keyframes critical-pulse {
+  0%, 100% {
+    box-shadow: 0 0 0 0 rgba(239, 68, 68, 0.4);
+    border-color: rgba(239, 68, 68, 0.9);
+  }
+  50% {
+    box-shadow: 0 0 12px 2px rgba(239, 68, 68, 0.25);
+    border-color: rgba(239, 68, 68, 0.5);
+  }
+}
+
+.critical-pulse {
+  animation: critical-pulse 2s cubic-bezier(0.4, 0, 0.6, 1) infinite;
+}
+
+/* Custom Scrollbar for operations tables */
+::-webkit-scrollbar {
+  width: 5px;
+  height: 5px;
+}
+::-webkit-scrollbar-track {
+  background: #13161c;
+}
+::-webkit-scrollbar-thumb {
+  background: #2b3140;
+  border-radius: 2px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: #3f475a;
+}

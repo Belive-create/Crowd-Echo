@@ -1,0 +1,12 @@
+services:
+  - type: web
+    name: crowdecho
+    runtime: docker
+    plan: free
+    dockerfilePath: ./Dockerfile
+    healthCheckPath: /api/health
+    envVars:
+      - key: PORT
+        value: "8000"
+      - key: RENDER
+        value: "1"

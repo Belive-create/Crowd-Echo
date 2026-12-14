@@ -1,0 +1,143 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "CrowdEchoLiveState",
+  "description": "Full telemetry payload emitted by CrowdEcho backend over WebSocket (/ws/live) and REST (/api/state)",
+  "type": "object",
+  "required": [
+    "timestamp",
+    "is_simulation",
+    "scenario_name",
+    "summary",
+    "zones",
+    "transitions",
+    "active_alerts"
+  ],
+  "properties": {
+    "timestamp": {
+      "type": "string",
+      "format": "date-time",
+      "description": "ISO 8601 timestamp of analysis frame"
+    },
+    "is_simulation": {
+      "type": "boolean",
+      "description": "Indicates whether this telemetry originates from simulated crowd scenarios or real camera feeds"
+    },
+    "scenario_name": {
+      "type": "string",
+      "description": "Active simulation scenario or 'LIVE_CV_FEED'"
+    },
+    "summary": {
+      "type": "object",
+      "required": [
+        "total_count",
+        "total_capacity",
+        "overall_density_pct",
+        "active_cameras",
+        "zones_monitored",
+        "critical_zones_count",
+        "warning_zones_count"
+      ],
+      "properties": {
+        "total_count": { "type": "integer", "minimum": 0 },
+        "total_capacity": { "type": "integer", "minimum": 1 },
+        "overall_density_pct": { "type": "number", "minimum": 0, "maximum": 200 },
+        "active_cameras": { "type": "integer", "minimum": 0 },
+        "zones_monitored": { "type": "integer", "minimum": 1 },
+        "critical_zones_count": { "type": "integer", "minimum": 0 },
+        "warning_zones_count": { "type": "integer", "minimum": 0 }
+      }
+    },
+    "zones": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "zone_id",
+          "name",
+          "current_count",
+          "capacity",
+          "density",
+          "risk",
+          "risk_score",
+          "inflow_per_min",
+          "outflow_per_min",
+          "predictions",
+          "predicted_risk",
+          "recommended_action"
+        ],
+        "properties": {
+          "zone_id": { "type": "string", "enum": ["zone_a", "zone_b", "zone_c", "zone_d", "zone_e"] },
+          "name": { "type": "string" },
+          "current_count": { "type": "integer", "minimum": 0 },
+          "capacity": { "type": "integer", "minimum": 1 },
+          "density": { "type": "number", "minimum": 0, "description": "Occupancy ratio (current_count / capacity)" },
+          "risk": { "type": "string", "enum": ["NORMAL", "WARNING", "CRITICAL"] },
+          "risk_score": { "type": "number", "minimum": 0, "maximum": 1 },
+          "inflow_per_min": { "type": "number" },
+          "outflow_per_min": { "type": "number" },
+          "predictions": {
+            "type": "object",
+            "required": ["1", "3", "5"],
+            "properties": {
+              "1": { "type": "integer", "minimum": 0 },
+              "3": { "type": "integer", "minimum": 0 },
+              "5": { "type": "integer", "minimum": 0 }
+            }
+          },
+          "predicted_risk": {
+            "type": "object",
+            "required": ["1", "3", "5"],
+            "properties": {
+              "1": { "type": "string", "enum": ["NORMAL", "WARNING", "CRITICAL"] },
+              "3": { "type": "string", "enum": ["NORMAL", "WARNING", "CRITICAL"] },
+              "5": { "type": "string", "enum": ["NORMAL", "WARNING", "CRITICAL"] }
+            }
+          },
+          "recommended_action": {
+            "type": ["object", "null"],
+            "properties": {
+              "action_id": { "type": "string" },
+              "title": { "type": "string" },
+              "action_type": { "type": "string", "enum": ["REDIRECT", "DEPLOY", "RESTRICT", "MONITOR"] },
+              "reason": { "type": "string" },
+              "target_zone": { "type": "string" },
+              "time_to_congestion_min": { "type": "integer" }
+            }
+          }
+        }
+      }
+    },
+    "transitions": {
+      "type": "array",
+      "description": "Directed inter-zone movement flows derived from ByteTrack trajectory vectors",
+      "items": {
+        "type": "object",
+        "required": ["from_zone", "to_zone", "flow_rate_per_min", "active_tracks"],
+        "properties": {
+          "from_zone": { "type": "string" },
+          "to_zone": { "type": "string" },
+          "flow_rate_per_min": { "type": "number" },
+          "active_tracks": { "type": "integer" }
+        }
+      }
+    },
+    "active_alerts": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["id", "timestamp", "zone_id", "zone_name", "severity", "headline", "action", "time_to_event_min"],
+        "properties": {
+          "id": { "type": "string" },
+          "timestamp": { "type": "string" },
+          "zone_id": { "type": "string" },
+          "zone_name": { "type": "string" },
+          "severity": { "type": "string", "enum": ["WARNING", "CRITICAL"] },
+          "headline": { "type": "string" },
+          "action": { "type": "string" },
+          "time_to_event_min": { "type": "integer" },
+          "acknowledged": { "type": "boolean" }
+        }
+      }
+    }
+  }
+}

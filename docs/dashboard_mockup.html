@@ -1,0 +1,536 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>CrowdEcho — Control Console Preview</title>
+  <style>
+    :root {
+      --bg-canvas: #0c0d10;
+      --bg-panel: #13151b;
+      --bg-inset: #1a1d24;
+      --bg-active: #222631;
+      --border-pri: #2a2f3d;
+      --border-sub: #1e222c;
+      --accent: #d97706;
+      --accent-glow: rgba(217, 119, 6, 0.25);
+      --text-pri: #f1f3f7;
+      --text-sec: #8d95a5;
+      --text-muted: #555d6e;
+      --risk-normal: #10b981;
+      --risk-warning: #f59e0b;
+      --risk-critical: #ef4444;
+      --font-mono: 'JetBrains Mono', 'IBM Plex Mono', monospace;
+      --font-sans: 'Space Grotesk', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      background: var(--bg-canvas);
+      color: var(--text-pri);
+      font-family: var(--font-sans);
+      font-size: 13px;
+      line-height: 1.4;
+      height: 100vh;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+    }
+    /* Header Strip */
+    header {
+      height: 48px;
+      background: var(--bg-panel);
+      border-bottom: 1px solid var(--border-pri);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 16px;
+      flex-shrink: 0;
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      font-weight: 700;
+      font-size: 15px;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+    }
+    .brand-tag {
+      font-size: 10px;
+      font-family: var(--font-mono);
+      background: var(--bg-inset);
+      border: 1px solid var(--border-pri);
+      padding: 2px 6px;
+      color: var(--accent);
+      border-radius: 2px;
+    }
+    .header-center {
+      display: flex;
+      align-items: center;
+      gap: 24px;
+      font-family: var(--font-mono);
+      font-size: 12px;
+    }
+    .metric-pill {
+      display: flex;
+      align-items: baseline;
+      gap: 6px;
+    }
+    .metric-pill .lbl { color: var(--text-sec); font-size: 11px; text-transform: uppercase; }
+    .metric-pill .val { font-weight: 600; font-variant-numeric: tabular-nums; }
+    .mode-toggle {
+      display: flex;
+      align-items: center;
+      background: var(--bg-inset);
+      border: 1px solid var(--border-pri);
+      border-radius: 3px;
+      padding: 2px;
+      font-family: var(--font-mono);
+      font-size: 11px;
+    }
+    .mode-btn {
+      padding: 4px 10px;
+      border: none;
+      background: transparent;
+      color: var(--text-sec);
+      cursor: pointer;
+      border-radius: 2px;
+    }
+    .mode-btn.active {
+      background: var(--accent);
+      color: #000;
+      font-weight: 700;
+    }
+    /* Layout Grid */
+    .dashboard-grid {
+      flex: 1;
+      display: grid;
+      grid-template-columns: 1.15fr 0.85fr;
+      grid-template-rows: 1.35fr 0.95fr;
+      gap: 10px;
+      padding: 10px;
+      overflow: hidden;
+    }
+    .panel {
+      background: var(--bg-panel);
+      border: 1px solid var(--border-pri);
+      border-radius: 4px;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      position: relative;
+    }
+    .panel-header {
+      height: 32px;
+      background: var(--bg-inset);
+      border-bottom: 1px solid var(--border-pri);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 12px;
+      font-size: 11px;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--text-sec);
+      flex-shrink: 0;
+    }
+    .panel-body {
+      flex: 1;
+      position: relative;
+      overflow: hidden;
+    }
+    /* Venue Map Hero */
+    .venue-container {
+      width: 100%;
+      height: 100%;
+      position: relative;
+      background: radial-gradient(circle at center, #171a22 0%, #101217 100%);
+    }
+    svg.venue-map {
+      width: 100%;
+      height: calc(100% - 44px);
+    }
+    .zone-poly {
+      stroke-width: 1.5;
+      cursor: pointer;
+      transition: fill 0.3s ease, stroke 0.3s ease;
+    }
+    .zone-poly.normal { fill: rgba(16, 185, 129, 0.12); stroke: #10b981; }
+    .zone-poly.warning { fill: rgba(245, 158, 11, 0.15); stroke: #f59e0b; }
+    .zone-poly.critical { fill: rgba(239, 68, 68, 0.22); stroke: #ef4444; animation: pulse-crit 2s infinite ease-in-out; }
+    @keyframes pulse-crit {
+      0%, 100% { stroke-opacity: 0.6; fill-opacity: 0.2; }
+      50% { stroke-opacity: 1; fill-opacity: 0.35; }
+    }
+    .zone-label {
+      fill: var(--text-pri);
+      font-size: 12px;
+      font-weight: 700;
+      letter-spacing: 0.05em;
+      text-transform: uppercase;
+    }
+    .zone-sub {
+      fill: var(--text-sec);
+      font-family: var(--font-mono);
+      font-size: 11px;
+    }
+    /* Flow arrows */
+    .flow-line {
+      fill: none;
+      stroke: var(--accent);
+      stroke-width: 2;
+      stroke-dasharray: 6 4;
+      animation: flow-dash 1.2s linear infinite;
+    }
+    @keyframes flow-dash {
+      to { stroke-dashoffset: -20; }
+    }
+    /* Map Scrubber */
+    .scrubber-bar {
+      height: 44px;
+      background: var(--bg-inset);
+      border-top: 1px solid var(--border-pri);
+      display: flex;
+      align-items: center;
+      padding: 0 16px;
+      gap: 16px;
+      font-family: var(--font-mono);
+      font-size: 11px;
+    }
+    .scrubber-btn {
+      background: var(--bg-canvas);
+      border: 1px solid var(--border-pri);
+      color: var(--text-sec);
+      padding: 4px 10px;
+      border-radius: 3px;
+      cursor: pointer;
+    }
+    .scrubber-btn.active {
+      background: var(--accent);
+      color: #000;
+      font-weight: 700;
+      border-color: var(--accent);
+    }
+    /* Camera Feed Panel */
+    .cam-feed {
+      width: 100%;
+      height: 100%;
+      background: #000;
+      position: relative;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .cam-overlay {
+      position: absolute;
+      top: 10px;
+      left: 10px;
+      font-family: var(--font-mono);
+      font-size: 10px;
+      background: rgba(0,0,0,0.7);
+      padding: 4px 8px;
+      border: 1px solid var(--border-pri);
+      border-radius: 2px;
+      color: var(--text-pri);
+    }
+    .cam-rec {
+      display: inline-block;
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--risk-critical);
+      margin-right: 6px;
+      animation: pulse-crit 1s infinite;
+    }
+    /* Matrix Table */
+    table.data-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-family: var(--font-mono);
+      font-size: 11px;
+    }
+    table.data-table th {
+      background: var(--bg-inset);
+      padding: 6px 10px;
+      text-align: left;
+      font-weight: 600;
+      color: var(--text-sec);
+      border-bottom: 1px solid var(--border-pri);
+      font-size: 10px;
+      text-transform: uppercase;
+    }
+    table.data-table td {
+      padding: 6px 10px;
+      border-bottom: 1px solid var(--border-sub);
+      font-variant-numeric: tabular-nums;
+    }
+    .badge-risk {
+      padding: 2px 6px;
+      border-radius: 2px;
+      font-size: 10px;
+      font-weight: 700;
+      text-transform: uppercase;
+    }
+    .badge-risk.normal { background: rgba(16, 185, 129, 0.15); color: #10b981; border: 1px solid #10b98155; }
+    .badge-risk.warning { background: rgba(245, 158, 11, 0.15); color: #f59e0b; border: 1px solid #f59e0b55; }
+    .badge-risk.critical { background: rgba(239, 68, 68, 0.2); color: #ef4444; border: 1px solid #ef444466; }
+    /* Alerts Panel */
+    .alerts-list {
+      padding: 8px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      overflow-y: auto;
+      height: 100%;
+    }
+    .alert-card {
+      background: var(--bg-inset);
+      border-left: 3px solid;
+      border: 1px solid var(--border-pri);
+      border-left-width: 4px;
+      padding: 8px 10px;
+      border-radius: 2px;
+    }
+    .alert-card.critical { border-left-color: var(--risk-critical); }
+    .alert-card.warning { border-left-color: var(--risk-warning); }
+    .alert-title {
+      font-weight: 700;
+      font-size: 11px;
+      display: flex;
+      justify-content: space-between;
+      margin-bottom: 3px;
+    }
+    .alert-action {
+      color: var(--text-sec);
+      font-size: 11px;
+      line-height: 1.35;
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="brand">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#d97706" stroke-width="2.5">
+        <path d="M12 2v20M17 5v14M7 9v6M22 8v8M2 11v2"/>
+      </svg>
+      <span>CrowdEcho</span>
+      <span class="brand-tag">OPS CONSOLE v1.0</span>
+    </div>
+    <div class="header-center">
+      <div class="metric-pill">
+        <span class="lbl">Venue Total:</span>
+        <span class="val">612 / 850</span>
+      </div>
+      <div class="metric-pill">
+        <span class="lbl">Net Inflow:</span>
+        <span class="val" style="color: #f59e0b;">+24.5 / min</span>
+      </div>
+      <div class="metric-pill">
+        <span class="lbl">Critical Alerts:</span>
+        <span class="val" style="color: #ef4444;">1 ACTIVE</span>
+      </div>
+      <div class="metric-pill">
+        <span class="lbl">System FPS:</span>
+        <span class="val">24.2 CPU</span>
+      </div>
+    </div>
+    <div style="display: flex; align-items: center; gap: 12px;">
+      <div class="mode-toggle">
+        <button class="mode-btn">LIVE</button>
+        <button class="mode-btn active">SIMULATION</button>
+      </div>
+    </div>
+  </header>
+
+  <div class="dashboard-grid">
+    <!-- HERO: Custom Venue SVG Map -->
+    <div class="panel">
+      <div class="panel-header">
+        <span>Venue Digital Twin — Campus Multi-Zone Topography</span>
+        <span style="font-family: var(--font-mono); font-size: 10px; color: var(--accent);">5 MONITORED ZONES</span>
+      </div>
+      <div class="panel-body venue-container">
+        <svg class="venue-map" viewBox="0 0 700 450">
+          <defs>
+            <marker id="arrow" viewBox="0 0 10 10" refX="5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+              <path d="M 0 1.5 L 8 5 L 0 8.5 z" fill="#d97706" />
+            </marker>
+          </defs>
+
+          <!-- Zone A: Main Stage -->
+          <polygon class="zone-poly warning" points="40,40 250,40 250,220 40,220" />
+          <text x="55" y="70" class="zone-label">Zone A: Main Stage</text>
+          <text x="55" y="90" class="zone-sub">Cap: 250 | Now: 218 (87%)</text>
+          <text x="55" y="108" class="zone-sub" fill="#f59e0b">Forecast +3m: 268 (107%)</text>
+
+          <!-- Zone B: Food Court -->
+          <polygon class="zone-poly normal" points="300,40 660,40 660,180 300,180" />
+          <text x="315" y="70" class="zone-label">Zone B: Food Court</text>
+          <text x="315" y="90" class="zone-sub">Cap: 200 | Now: 165 (82%)</text>
+          <text x="315" y="108" class="zone-sub">Outflow: -21.0/min</text>
+
+          <!-- Zone C: Registration -->
+          <polygon class="zone-poly normal" points="40,260 250,260 250,400 40,400" />
+          <text x="55" y="290" class="zone-label">Zone C: Registration</text>
+          <text x="55" y="310" class="zone-sub">Cap: 120 | Now: 42 (35%)</text>
+          <text x="55" y="328" class="zone-sub">Stable flow</text>
+
+          <!-- Zone D: Exhibition -->
+          <polygon class="zone-poly normal" points="300,220 540,220 540,400 300,400" />
+          <text x="315" y="250" class="zone-label">Zone D: Exhibition</text>
+          <text x="315" y="270" class="zone-sub">Cap: 180 | Now: 138 (77%)</text>
+          <text x="315" y="288" class="zone-sub">Available headroom</text>
+
+          <!-- Zone E: Exit Gate -->
+          <polygon class="zone-poly normal" points="570,220 660,220 660,400 570,400" />
+          <text x="580" y="250" class="zone-label" font-size="10">Exit Gate</text>
+          <text x="580" y="270" class="zone-sub" font-size="9">Cap: 100</text>
+          <text x="580" y="288" class="zone-sub" font-size="9">Now: 49</text>
+
+          <!-- Inter-Zone Flow Vectors -->
+          <path d="M 300,110 C 270,110 270,110 252,110" class="flow-line" marker-end="url(#arrow)" />
+          <path d="M 420,180 C 420,200 420,200 420,218" class="flow-line" marker-end="url(#arrow)" />
+          <path d="M 250,330 C 275,330 275,330 298,330" class="flow-line" marker-end="url(#arrow)" />
+          <path d="M 540,310 C 555,310 555,310 568,310" class="flow-line" marker-end="url(#arrow)" />
+        </svg>
+
+        <div class="scrubber-bar">
+          <span style="color: var(--text-sec); text-transform: uppercase;">Forecast Horizon:</span>
+          <button class="scrubber-btn">NOW</button>
+          <button class="scrubber-btn">+1 MIN</button>
+          <button class="scrubber-btn active">+3 MIN (CRIT)</button>
+          <button class="scrubber-btn">+5 MIN</button>
+          <span style="margin-left: auto; color: var(--risk-critical); font-weight: 600;">⚠ BOTTLENECK: MAIN STAGE (+3m)</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Live Computer Vision Feed -->
+    <div class="panel">
+      <div class="panel-header">
+        <span>CV Live Stream [YOLOv8n + ByteTrack]</span>
+        <span style="font-family: var(--font-mono); font-size: 10px; color: #10b981;">CAM-01: MAIN STAGE</span>
+      </div>
+      <div class="panel-body cam-feed">
+        <div class="cam-overlay">
+          <span class="cam-rec"></span>CAM-01 ACTIVE | 24.1 FPS | TRACKS: 47 | OCCUPANCY: 218
+        </div>
+        <div style="text-align: center; color: var(--text-muted); font-family: var(--font-mono);">
+          <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="#2a2f3d" stroke-width="1.5">
+            <rect x="2" y="2" width="20" height="20" rx="3" />
+            <circle cx="12" cy="12" r="4" />
+          </svg>
+          <div style="margin-top: 6px; font-size: 11px;">[ REAL-TIME BOUNDING BOX HUD STREAM ]</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Prediction Matrix Panel -->
+    <div class="panel">
+      <div class="panel-header">
+        <span>Congestion Forecasting Matrix (t + 1m / 3m / 5m)</span>
+        <span style="font-family: var(--font-mono); font-size: 10px;">α = 0.95 | β = 0.90</span>
+      </div>
+      <div class="panel-body" style="overflow-y: auto;">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th>Zone Name</th>
+              <th>Live Count</th>
+              <th>Capacity</th>
+              <th>+1 Min</th>
+              <th>+3 Min</th>
+              <th>+5 Min</th>
+              <th>Net Inflow</th>
+              <th>Status</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr style="background: rgba(239, 68, 68, 0.08);">
+              <td style="font-weight: 700; color: #fff;">Zone A (Main Stage)</td>
+              <td>218</td>
+              <td>250</td>
+              <td>236</td>
+              <td style="color: #ef4444; font-weight: 700;">268</td>
+              <td style="color: #ef4444; font-weight: 700;">298</td>
+              <td style="color: #ef4444;">+18.3/m</td>
+              <td><span class="badge-risk critical">CRITICAL</span></td>
+            </tr>
+            <tr>
+              <td>Zone B (Food Court)</td>
+              <td>165</td>
+              <td>200</td>
+              <td>158</td>
+              <td>144</td>
+              <td>130</td>
+              <td style="color: #10b981;">-7.0/m</td>
+              <td><span class="badge-risk warning">WARNING</span></td>
+            </tr>
+            <tr>
+              <td>Zone C (Registration)</td>
+              <td>42</td>
+              <td>120</td>
+              <td>41</td>
+              <td>38</td>
+              <td>35</td>
+              <td>-1.5/m</td>
+              <td><span class="badge-risk normal">NORMAL</span></td>
+            </tr>
+            <tr>
+              <td>Zone D (Exhibition)</td>
+              <td>138</td>
+              <td>180</td>
+              <td>140</td>
+              <td>143</td>
+              <td>146</td>
+              <td>+1.4/m</td>
+              <td><span class="badge-risk normal">NORMAL</span></td>
+            </tr>
+            <tr>
+              <td>Zone E (Exit Gate)</td>
+              <td>49</td>
+              <td>100</td>
+              <td>45</td>
+              <td>41</td>
+              <td>37</td>
+              <td>-4.0/m</td>
+              <td><span class="badge-risk normal">NORMAL</span></td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- Active Alerts & Recommended Dispatch -->
+    <div class="panel">
+      <div class="panel-header">
+        <span>Active Alerts & Tactical Recommendations</span>
+        <span style="font-family: var(--font-mono); font-size: 10px; color: #ef4444;">1 ACTION REQUIRED</span>
+      </div>
+      <div class="panel-body">
+        <div class="alerts-list">
+          <div class="alert-card critical">
+            <div class="alert-title">
+              <span style="color: #ef4444;">[CRITICAL] MAIN STAGE BOTTLENECK</span>
+              <span style="font-family: var(--font-mono); font-size: 10px; color: var(--text-sec);">T - 3 MIN</span>
+            </div>
+            <div class="alert-action">
+              <strong>Projection:</strong> 268/250 people (107% capacity). Incoming rush from Food Court.<br>
+              <strong>Directive:</strong> Divert Gate 2 queue into Exhibition Lawn. Deploy 2 marshals at Main Stage East entryway.
+            </div>
+          </div>
+          <div class="alert-card warning">
+            <div class="alert-title">
+              <span style="color: #f59e0b;">[MONITOR] FOOD COURT OUTFLOW VELOCITY</span>
+              <span style="font-family: var(--font-mono); font-size: 10px; color: var(--text-sec);">ACTIVE</span>
+            </div>
+            <div class="alert-action">
+              Outflow exceeding 21 people/min along West corridor toward Main Stage. Keep connecting corridor unobstructed.
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</body>
+</html>

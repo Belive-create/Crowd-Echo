@@ -1,0 +1,70 @@
+{
+  "camera_resolution": [640, 480],
+  "zones": [
+    {
+      "zone_id": "zone_a",
+      "name": "Main Stage",
+      "camera_id": "CAM-01",
+      "capacity": 250,
+      "polygon": [
+        [30, 40],
+        [280, 40],
+        [280, 220],
+        [30, 220]
+      ],
+      "color": [0, 0, 255]
+    },
+    {
+      "zone_id": "zone_b",
+      "name": "Food Court",
+      "camera_id": "CAM-02",
+      "capacity": 200,
+      "polygon": [
+        [320, 40],
+        [610, 40],
+        [610, 220],
+        [320, 220]
+      ],
+      "color": [0, 165, 255]
+    },
+    {
+      "zone_id": "zone_c",
+      "name": "Registration",
+      "camera_id": "CAM-03",
+      "capacity": 120,
+      "polygon": [
+        [30, 240],
+        [280, 240],
+        [280, 440],
+        [30, 440]
+      ],
+      "color": [0, 255, 0]
+    },
+    {
+      "zone_id": "zone_d",
+      "name": "Exhibition",
+      "camera_id": "CAM-04",
+      "capacity": 180,
+      "polygon": [
+        [320, 240],
+        [500, 240],
+        [500, 440],
+        [320, 440]
+      ],
+      "color": [255, 255, 0]
+    },
+    {
+      "zone_id": "zone_e",
+      "name": "Exit Gate",
+      "camera_id": "CAM-05",
+      "capacity": 100,
+      "polygon": [
+        [520, 240],
+        [610, 240],
+        [610, 440],
+        [520, 440]
+      ],
+      "color": [255, 0, 255]
+    }
+  ]
+}

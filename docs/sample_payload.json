@@ -1,0 +1,172 @@
+{
+  "timestamp": "2026-11-17T02:30:00Z",
+  "is_simulation": true,
+  "scenario_name": "EVENING_CONCERT_RUSH",
+  "summary": {
+    "total_count": 612,
+    "total_capacity": 850,
+    "overall_density_pct": 72.0,
+    "active_cameras": 5,
+    "zones_monitored": 5,
+    "critical_zones_count": 1,
+    "warning_zones_count": 1
+  },
+  "zones": [
+    {
+      "zone_id": "zone_a",
+      "name": "Main Stage",
+      "current_count": 218,
+      "capacity": 250,
+      "density": 0.872,
+      "risk": "WARNING",
+      "risk_score": 0.87,
+      "inflow_per_min": 24.5,
+      "outflow_per_min": 6.2,
+      "predictions": {
+        "1": 236,
+        "3": 268,
+        "5": 298
+      },
+      "predicted_risk": {
+        "1": "WARNING",
+        "3": "CRITICAL",
+        "5": "CRITICAL"
+      },
+      "recommended_action": {
+        "action_id": "ACT-A-01",
+        "title": "Divert Entrance Queue & Deploy Marshals",
+        "action_type": "REDIRECT",
+        "reason": "Main Stage expected at 268/250 (107% capacity) in 3 min due to incoming surge from Food Court.",
+        "target_zone": "zone_d",
+        "time_to_congestion_min": 3
+      }
+    },
+    {
+      "zone_id": "zone_b",
+      "name": "Food Court",
+      "current_count": 165,
+      "capacity": 200,
+      "density": 0.825,
+      "risk": "WARNING",
+      "risk_score": 0.83,
+      "inflow_per_min": 14.0,
+      "outflow_per_min": 21.0,
+      "predictions": {
+        "1": 158,
+        "3": 144,
+        "5": 130
+      },
+      "predicted_risk": {
+        "1": "NORMAL",
+        "3": "NORMAL",
+        "5": "NORMAL"
+      },
+      "recommended_action": null
+    },
+    {
+      "zone_id": "zone_c",
+      "name": "Registration",
+      "current_count": 42,
+      "capacity": 120,
+      "density": 0.35,
+      "risk": "NORMAL",
+      "risk_score": 0.35,
+      "inflow_per_min": 5.0,
+      "outflow_per_min": 6.5,
+      "predictions": {
+        "1": 41,
+        "3": 38,
+        "5": 35
+      },
+      "predicted_risk": {
+        "1": "NORMAL",
+        "3": "NORMAL",
+        "5": "NORMAL"
+      },
+      "recommended_action": null
+    },
+    {
+      "zone_id": "zone_d",
+      "name": "Exhibition",
+      "current_count": 138,
+      "capacity": 180,
+      "density": 0.767,
+      "risk": "NORMAL",
+      "risk_score": 0.77,
+      "inflow_per_min": 11.2,
+      "outflow_per_min": 9.8,
+      "predictions": {
+        "1": 140,
+        "3": 143,
+        "5": 146
+      },
+      "predicted_risk": {
+        "1": "NORMAL",
+        "3": "NORMAL",
+        "5": "NORMAL"
+      },
+      "recommended_action": null
+    },
+    {
+      "zone_id": "zone_e",
+      "name": "Exit Gate",
+      "current_count": 49,
+      "capacity": 100,
+      "density": 0.49,
+      "risk": "NORMAL",
+      "risk_score": 0.49,
+      "inflow_per_min": 8.0,
+      "outflow_per_min": 12.0,
+      "predictions": {
+        "1": 45,
+        "3": 41,
+        "5": 37
+      },
+      "predicted_risk": {
+        "1": "NORMAL",
+        "3": "NORMAL",
+        "5": "NORMAL"
+      },
+      "recommended_action": null
+    }
+  ],
+  "transitions": [
+    {
+      "from_zone": "zone_b",
+      "to_zone": "zone_a",
+      "flow_rate_per_min": 18.2,
+      "active_tracks": 14
+    },
+    {
+      "from_zone": "zone_c",
+      "to_zone": "zone_d",
+      "flow_rate_per_min": 4.1,
+      "active_tracks": 3
+    },
+    {
+      "from_zone": "zone_d",
+      "to_zone": "zone_a",
+      "flow_rate_per_min": 6.3,
+      "active_tracks": 5
+    },
+    {
+      "from_zone": "zone_a",
+      "to_zone": "zone_e",
+      "flow_rate_per_min": 6.0,
+      "active_tracks": 4
+    }
+  ],
+  "active_alerts": [
+    {
+      "id": "ALT-1092",
+      "timestamp": "2026-11-17T02:29:40Z",
+      "zone_id": "zone_a",
+      "zone_name": "Main Stage",
+      "severity": "CRITICAL",
+      "headline": "Main Stage: 268/250 (107%) expected in 3 min",
+      "action": "Redirect incoming crowd from Food Court corridor to Exhibition lawn. Deploy 2 volunteers at Gate 2 barrier.",
+      "time_to_event_min": 3,
+      "acknowledged": false
+    }
+  ]
+}
