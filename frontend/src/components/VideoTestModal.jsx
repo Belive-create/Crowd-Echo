@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
 import {
-  X, Upload, Play, CheckCircle2, Activity, Target, Cpu, Eye, Film, AlertTriangle
+  X, Upload, Play, CheckCircle2, Activity, Target, Cpu, Eye, Film, AlertTriangle, Radio
 } from 'lucide-react';
 import {
   LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Legend
@@ -30,6 +30,8 @@ export default function VideoTestModal({
   const [uploading, setUploading] = useState(false);
   const [runningTest, setRunningTest] = useState(false);
   const [activatingLive, setActivatingLive] = useState(false);
+  const [streamUrl, setStreamUrl] = useState('');
+  const [connectingStream, setConnectingStream] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
   const [statusMsg, setStatusMsg] = useState('');
 
@@ -172,6 +174,41 @@ export default function VideoTestModal({
       setErrorMsg(err.message);
     } finally {
       setActivatingLive(false);
+    }
+  };
+
+  const handleConnectLiveCamera = async (overrideUrl = null) => {
+    const targetUrl = (overrideUrl !== null ? overrideUrl : streamUrl).trim();
+    if (!targetUrl) {
+      setErrorMsg('Enter an RTSP/HTTP CCTV URL or 0 for laptop webcam.');
+      return;
+    }
+    setErrorMsg('');
+    setStatusMsg('');
+    setConnectingStream(true);
+
+    try {
+      const res = await fetch('/api/videos/stream_source', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          source_url: targetUrl,
+          focus_zone_id: focusZone === 'ALL' ? 'zone_a' : focusZone,
+          activate_live: true
+        })
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        throw new Error(data.detail || 'Could not connect to live camera stream');
+      }
+      if (onVideoActivated) {
+        onVideoActivated(focusZone === 'ALL' ? 'zone_a' : focusZone, data.active_video);
+      }
+      onClose();
+    } catch (err) {
+      setErrorMsg(err.message);
+    } finally {
+      setConnectingStream(false);
     }
   };
 
@@ -319,6 +356,46 @@ export default function VideoTestModal({
                   <span>{activatingLive ? 'LOADING STREAM...' : 'STREAM LIVE ON CONSOLE'}</span>
                 </button>
               </div>
+            </div>
+          </div>
+
+          {/* Live CCTV / RTSP / Webcam Connector */}
+          <div className="bg-inset border border-borderPri rounded-lg p-3 font-mono text-xs">
+            <div className="flex flex-wrap items-center justify-between gap-2 mb-2">
+              <div className="flex items-center gap-2 text-white font-bold uppercase text-[11px]">
+                <Radio className="w-3.5 h-3.5 text-emerald-400" />
+                <span>Connect Live Home CCTV / RTSP / Webcam (Localhost LAN)</span>
+              </div>
+              <button
+                type="button"
+                onClick={() => handleConnectLiveCamera('0')}
+                disabled={connectingStream}
+                className="px-2.5 py-1 bg-canvas hover:bg-active border border-borderPri hover:border-consoleAmber rounded text-[10px] text-consoleGold transition-colors disabled:opacity-50"
+              >
+                Use Laptop Webcam (0)
+              </button>
+            </div>
+
+            <div className="flex flex-col sm:flex-row gap-2">
+              <input
+                type="text"
+                value={streamUrl}
+                onChange={(e) => setStreamUrl(e.target.value)}
+                placeholder="rtsp://admin:password@192.168.1.108:554/cam/realmonitor?channel=1&subtype=1"
+                className="flex-1 bg-canvas border border-borderPri rounded px-2.5 py-1.5 text-white placeholder-slate-600 outline-none focus:border-consoleAmber text-[11px]"
+              />
+              <button
+                type="button"
+                onClick={() => handleConnectLiveCamera()}
+                disabled={connectingStream}
+                className="px-4 py-1.5 bg-emerald-600 hover:bg-emerald-500 text-white font-bold rounded flex items-center justify-center gap-1.5 transition-colors disabled:opacity-50 whitespace-nowrap"
+              >
+                <Radio className="w-3.5 h-3.5" />
+                <span>{connectingStream ? 'CONNECTING...' : 'CONNECT LIVE CCTV'}</span>
+              </button>
+            </div>
+            <div className="text-[10px] text-slate-400 mt-1.5">
+              CP Plus DVR/NVR: <span className="text-slate-300">rtsp://user:pass@DVR_IP:554/cam/realmonitor?channel=1&amp;subtype=1</span> (use <span className="text-consoleGold">subtype=1</span> for fast CPU detection)
             </div>
           </div>
 
