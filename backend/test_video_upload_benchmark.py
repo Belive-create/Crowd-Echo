@@ -93,3 +93,15 @@ def test_upload_select_and_benchmark_endpoints():
         prev_file = os.path.join(UPLOADS_DIR, bm_data["preview_image"])
         if os.path.exists(prev_file):
             os.remove(prev_file)
+
+
+def test_rtsp_credential_masking_and_validation():
+    pipeline = CVPipeline()
+    pipeline.video_source = "rtsp://admin:SuperSecret123@192.168.1.108:554/cam/realmonitor?channel=1&subtype=1"
+    label = pipeline.source_label()
+    assert "SuperSecret123" not in label
+    assert "rtsp://***@192.168.1.108" in label
+
+    client = TestClient(app)
+    bad = client.post("/api/videos/stream_source", json={"source_url": "ftp://invalid"})
+    assert bad.status_code == 400
