@@ -102,16 +102,46 @@ class CVPipeline:
         self.transition_events: Dict[Tuple[str, str], deque] = defaultdict(deque)
         self.latest_detections = []
 
+    def _is_live_stream(self) -> bool:
+        if isinstance(self.video_source, int):
+            return True
+        if isinstance(self.video_source, str):
+            low = self.video_source.lower()
+            return low.startswith(("rtsp://", "http://", "https://"))
+        return False
+
+    def source_label(self) -> str:
+        """Returns a safe display label without exposing RTSP credentials."""
+        if isinstance(self.video_source, int):
+            return f"WEBCAM-{self.video_source}"
+        s = str(self.video_source)
+        if s.lower().startswith(("rtsp://", "http://", "https://")):
+            if "@" in s:
+                scheme, rest = s.split("://", 1)
+                host_part = rest.split("@", 1)[1]
+                return f"{scheme}://***@{host_part[:36]}"
+            return s[:42]
+        return os.path.basename(s)
+
     def _init_capture(self):
         if self.cap:
             self.cap.release()
-        self.cap = cv2.VideoCapture(self.video_source)
+        if isinstance(self.video_source, str) and self.video_source.lower().startswith("rtsp://"):
+            os.environ["OPENCV_FFMPEG_CAPTURE_OPTIONS"] = "rtsp_transport;tcp"
+            self.cap = cv2.VideoCapture(self.video_source, cv2.CAP_FFMPEG)
+        else:
+            self.cap = cv2.VideoCapture(self.video_source)
+
         if self.cap.isOpened():
+            try:
+                self.cap.set(cv2.CAP_PROP_BUFFERSIZE, 1)
+            except Exception:
+                pass
             fps = self.cap.get(cv2.CAP_PROP_FPS)
             self.video_fps = fps if fps and fps > 1 else 25.0
             self.total_frames = int(self.cap.get(cv2.CAP_PROP_FRAME_COUNT) or 0)
         else:
-            print(f"[CVPipeline Warning] Could not open video source: {self.video_source}. Falling back to blank generator.")
+            print(f"[CVPipeline Warning] Could not open video source: {self.source_label()}. Falling back to blank generator.")
             self.video_fps = 25.0
             self.total_frames = 0
 
@@ -212,9 +242,13 @@ class CVPipeline:
 
             ret, frame = self.cap.read()
             if not ret:
-                self.cap.set(cv2.CAP_PROP_POS_FRAMES, 0)
-                ret, frame = self.cap.read()
-                if not ret:
+                if self._is_live_stream():
+                    self._init_capture()
+                    ret, frame = self.cap.read() if self.cap else (False, None)
+                else:
+                    self.cap.set(cv2.CAP_PROP_POS_FRAMES, 0)
+                    ret, frame = self.cap.read()
+                if not ret or frame is None:
                     frame = np.zeros((480, 640, 3), dtype=np.uint8)
 
             self.frame_count += 1
@@ -365,7 +399,7 @@ class CVPipeline:
             self.latest_fps = round(1.0 / max(0.001, t_elapsed), 1)
             self._last_process_ts = time.time()
 
-            src_name = os.path.basename(str(self.video_source)) if isinstance(self.video_source, str) else f"CAM-{self.video_source}"
+            src_name = self.source_label()
             cv2.putText(
                 annotated,
                 f"CrowdEcho CV | {src_name} | {self.latest_fps} FPS | Tracks: {len(self.latest_detections)} | Conf: {self.latest_avg_conf}%",
