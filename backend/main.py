@@ -88,6 +88,12 @@ class BenchmarkRequest(BaseModel):
     sample_stride: int = 5
 
 
+class StreamSourceRequest(BaseModel):
+    source_url: str  # e.g. "rtsp://admin:pass@192.168.1.108:554/cam/realmonitor?channel=1&subtype=1" or "0"
+    focus_zone_id: Optional[str] = "zone_a"
+    activate_live: bool = True
+
+
 def get_cv_pipeline() -> CVPipeline:
     global cv_pipeline
     if cv_pipeline is None:
@@ -246,7 +252,7 @@ def generate_live_cv_state() -> CrowdEchoLiveState:
         warning_zones_count=warn_count,
     )
 
-    active_src = os.path.basename(str(pipeline.video_source)) if isinstance(pipeline.video_source, str) else f"CAM-{pipeline.video_source}"
+    active_src = pipeline.source_label()
     return CrowdEchoLiveState(
         timestamp=now_str,
         is_simulation=False,
@@ -322,7 +328,7 @@ async def health_check():
     focus_zone = None
     fps = 24.0
     if cv_pipeline is not None:
-        active_video = os.path.basename(str(cv_pipeline.video_source))
+        active_video = cv_pipeline.source_label()
         focus_zone = cv_pipeline.focus_zone_id
         fps = cv_pipeline.latest_fps or 24.0
     return {
@@ -559,6 +565,64 @@ async def select_video_source(payload: SelectVideoRequest):
     }
 
 
+def _probe_live_stream(source: Any) -> Dict[str, Any]:
+    if isinstance(source, str) and source.lower().startswith("rtsp://"):
+        os.environ["OPENCV_FFMPEG_CAPTURE_OPTIONS"] = "rtsp_transport;tcp"
+        cap = cv2.VideoCapture(source, cv2.CAP_FFMPEG)
+    else:
+        cap = cv2.VideoCapture(source)
+    if not cap.isOpened():
+        cap.release()
+        return {"valid": False, "error": "Could not open camera stream. Check IP, port 554, username, and password."}
+    ret, frame = cap.read()
+    width = int(frame.shape[1]) if ret and frame is not None else 0
+    height = int(frame.shape[0]) if ret and frame is not None else 0
+    cap.release()
+    if not ret or frame is None:
+        return {"valid": False, "error": "Connected to camera, but no video frame arrived. Try subtype=1 (sub-stream)."}
+    return {"valid": True, "width": width, "height": height}
+
+
+@app.post("/api/videos/stream_source")
+async def connect_live_stream_source(payload: StreamSourceRequest):
+    """Connects CVPipeline to a live RTSP/HTTP CCTV stream (e.g. CP Plus) or local webcam index (0)."""
+    global is_live_mode
+    raw = (payload.source_url or "").strip()
+    if not raw:
+        raise HTTPException(status_code=400, detail="Camera stream URL or webcam index is required.")
+
+    if raw.isdigit():
+        parsed_source: Any = int(raw)
+    elif raw.lower().startswith(("rtsp://", "http://", "https://")):
+        parsed_source = raw
+    else:
+        raise HTTPException(
+            status_code=400,
+            detail="Unsupported camera source. Use rtsp://..., http://..., or webcam index 0.",
+        )
+
+    probe = await asyncio.to_thread(_probe_live_stream, parsed_source)
+    if not probe.get("valid"):
+        raise HTTPException(status_code=400, detail=probe.get("error", "Camera stream unreachable."))
+
+    clean_focus = payload.focus_zone_id if payload.focus_zone_id and payload.focus_zone_id != "ALL" else None
+    pipeline = get_cv_pipeline()
+    await asyncio.to_thread(pipeline.set_video_source, parsed_source, clean_focus)
+
+    if payload.activate_live:
+        is_live_mode = True
+        simulator.is_simulation = False
+
+    return {
+        "status": "success",
+        "active_video": pipeline.source_label(),
+        "focus_zone_id": clean_focus,
+        "width": probe.get("width", 0),
+        "height": probe.get("height", 0),
+        "mode": "LIVE" if is_live_mode else "SIMULATION",
+    }
+
+
 @app.post("/api/videos/benchmark")
 async def run_video_accuracy_test(payload: BenchmarkRequest):
     """Runs YOLOv8n + ByteTrack accuracy evaluation on the specified uploaded/sample video."""
@@ -603,7 +667,7 @@ async def get_camera_feed_metadata(zone_id: str):
     if is_live_mode:
         pipeline = get_cv_pipeline()
         zone_info = next((z for z in DEFAULT_ZONES if z["zone_id"] == zone_id), DEFAULT_ZONES[0])
-        active_src = os.path.basename(str(pipeline.video_source)) if isinstance(pipeline.video_source, str) else f"CAM-{pipeline.video_source}"
+        active_src = pipeline.source_label()
         return {
             "camera_id": zone_info["camera_id"],
             "zone_id": zone_id,
